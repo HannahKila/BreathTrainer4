@@ -8,8 +8,26 @@ import {
   downsampleCurve,
   loadHistory,
   loadProfile,
-  saveProfile
+  saveProfile,
+  stabilityScore
 } from './storage.js'
+
+// 结果卡片的文字评价(点卡片可以看具体数值)
+// 时长:这次练习持续了多少秒
+function rateLength(seconds) {
+  if (seconds >= 15) return 'Excellent'
+  if (seconds >= 10) return 'Great'
+  if (seconds >= 5) return 'Good'
+  return 'Keep going'
+}
+// 稳定度:按波动换算的百分比(和 Rank 页一致)
+function rateStability(fluctuateKpa) {
+  const score = stabilityScore(fluctuateKpa)
+  if (score >= 90) return 'Very stable'
+  if (score >= 80) return 'Fairly stable'
+  if (score >= 65) return 'A bit shaky'
+  return 'Unsteady'
+}
 
 const CHART_RANGE = 8 // 如果传感器数值经常超过 8,请调大(例如 20)
 // 气压 → 高度 (0~1)。前 70% 是线性的,之后平滑地逼近 1,
@@ -66,6 +84,9 @@ function App() {
   const [sessionComplete, setSessionComplete] = useState(false)
   // 结束练习后、结果曲线显现前的淡出阶段
   const [finishing, setFinishing] = useState(false)
+  // 结果卡片:点一下在"评价"和"具体数值"之间切换
+  const [showLengthValue, setShowLengthValue] = useState(false)
+  const [showFluctuateValue, setShowFluctuateValue] = useState(false)
   const [status, setStatus] = useState('Disconnected')
   const [duration, setDuration] = useState(0)
   const [samples, setSamples] = useState([])
@@ -378,6 +399,8 @@ function App() {
     autoStartCountRef.current = 0
 
     setSessionComplete(false)
+    setShowLengthValue(false)
+    setShowFluctuateValue(false)
     setIsTraining(true)
     setDuration(0)
     setSamples(previous =>
@@ -1124,18 +1147,38 @@ function App() {
           className="result-grid result-cards-reveal"
           aria-label="Session result"
         >
-          <article className="metric-card">
+          <button
+            type="button"
+            className="metric-card"
+            onClick={() => setShowLengthValue(v => !v)}
+            aria-pressed={showLengthValue}
+          >
             <span>length</span>
-            <strong>{resultStats.length}</strong>
-          </article>
-
-          <article className="metric-card">
-            <span>fluctuate</span>
-            <strong>
-              {resultStats.fluctuate}
-              <small> kPa</small>
+            <strong key={showLengthValue ? 'value' : 'rating'}>
+              {showLengthValue ? resultStats.length : rateLength(resultStats.lengthSec)}
             </strong>
-          </article>
+            <em>{showLengthValue ? 'tap for rating' : 'tap for details'}</em>
+          </button>
+
+          <button
+            type="button"
+            className="metric-card"
+            onClick={() => setShowFluctuateValue(v => !v)}
+            aria-pressed={showFluctuateValue}
+          >
+            <span>fluctuate</span>
+            <strong key={showFluctuateValue ? 'value' : 'rating'}>
+              {showFluctuateValue ? (
+                <>
+                  {resultStats.fluctuate}
+                  <small> kPa · {stabilityScore(resultStats.fluctuateKpa)}%</small>
+                </>
+              ) : (
+                rateStability(resultStats.fluctuateKpa)
+              )}
+            </strong>
+            <em>{showFluctuateValue ? 'tap for rating' : 'tap for details'}</em>
+          </button>
         </section>
       )}
 
