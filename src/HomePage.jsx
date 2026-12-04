@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import BlurArt from './BlurArt.jsx'
 import CurveThumb from './CurveThumb.jsx'
 import { formatDate } from './storage.js'
 
@@ -9,11 +10,12 @@ const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 const DEMO_CHECKIN_DAYS_AGO = [1, 3]
 
 // Courses 卡片(大小交错的排列,和设计稿一致)
+// art:每张卡片的模糊背景画面(样式见 App.css 的 .art-xxx)
 const COURSES = [
-  { title: 'Steady Breath', note: 'Keep the line flat', size: 'wide' },
-  { title: 'Long Exhale', note: '10s', size: 'narrow' },
-  { title: 'Warm-up', note: '3 min', size: 'narrow' },
-  { title: 'Wave Control', note: 'Rise and fall smoothly', size: 'wide' }
+  { title: 'Steady Breath', note: 'Keep the line flat', size: 'wide', art: 'steady' },
+  { title: 'Long Exhale', note: '10s', size: 'narrow', art: 'exhale' },
+  { title: 'Warm-up', note: '3 min', size: 'narrow', art: 'warmup' },
+  { title: 'Wave Control', note: 'Rise and fall smoothly', size: 'wide', art: 'wave' }
 ]
 
 function sameDay(a, b) {
@@ -156,14 +158,29 @@ export default function HomePage({ profile, onProfileChange, history, onStart })
         ))}
       </div>
 
-      <button type="button" className="start-button" onClick={onStart}>
-        Start Training!
+      {/* 演示图板:模糊动感画面 + 右下角 Start now */}
+      <button type="button" className="hero-board" onClick={onStart}>
+        <BlurArt variant="hero" />
+        <span className="hero-copy">
+          <span className="hero-kicker">Today&apos;s session</span>
+          <span className="hero-title">
+            Every Breath<br />
+            <b>Finds Its Rhythm.</b>
+          </span>
+        </span>
+        <span className="hero-cta">
+          Start now
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h13M13 6l6 6-6 6" />
+          </svg>
+        </span>
       </button>
 
       <h2 className="section-title">Courses</h2>
       <div className="courses-grid">
         {COURSES.map(course => (
-          <article key={course.title} className={`course-card glass ${course.size}`}>
+          <article key={course.title} className={`course-card ${course.size}`}>
+            <BlurArt variant={course.art} />
             <strong>{course.title}</strong>
             <span>{course.note}</span>
           </article>
