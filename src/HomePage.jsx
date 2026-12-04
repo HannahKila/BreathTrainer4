@@ -4,6 +4,10 @@ import { formatDate } from './storage.js'
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
+// 演示用的打卡:今天之前的第 1、3 天显示为已打卡(淡红色)。
+// 真实练习记录的日子也会自动变成淡红色;不需要演示数据时把数组清空即可。
+const DEMO_CHECKIN_DAYS_AGO = [1, 3]
+
 // Courses 卡片(大小交错的排列,和设计稿一致)
 const COURSES = [
   { title: 'Steady Breath', note: 'Keep the line flat', size: 'wide' },
@@ -69,11 +73,19 @@ export default function HomePage({ profile, onProfileChange, history, onStart })
   const name = profile.name.trim()
 
   const today = new Date()
-  const week = currentWeek(today).map(day => ({
-    ...day,
-    isToday: sameDay(day.date, today),
-    trained: history.some(item => sameDay(new Date(item.date), day.date))
-  }))
+  const startOfToday = new Date(today)
+  startOfToday.setHours(0, 0, 0, 0)
+  const week = currentWeek(today).map(day => {
+    const daysAgo = Math.round((startOfToday - day.date) / 86400000)
+    return {
+      ...day,
+      isToday: daysAgo === 0,
+      isFuture: daysAgo < 0,
+      trained:
+        DEMO_CHECKIN_DAYS_AGO.includes(daysAgo) ||
+        history.some(item => sameDay(new Date(item.date), day.date))
+    }
+  })
 
   async function handleAvatar(event) {
     const file = event.target.files?.[0]
@@ -136,7 +148,7 @@ export default function HomePage({ profile, onProfileChange, history, onStart })
           <div
             key={day.label}
             role="listitem"
-            className={`week-day${day.trained ? ' trained' : ''}${day.isToday ? ' today' : ''}`}
+            className={`week-day${day.trained ? ' trained' : ''}${day.isToday ? ' today' : ''}${day.isFuture ? ' future' : ''}`}
           >
             <span className="week-label">{day.label}</span>
             <span className="week-date glass">{day.date.getDate()}</span>

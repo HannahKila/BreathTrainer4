@@ -10,13 +10,23 @@ const PERIODS = [
 
 // 演示用的其他玩家。目前没有服务器,排行榜里的其他人是写死的示例数据;
 // 接入后端后,把这里换成从服务器取回的数据即可。
+//
+// 分数跟着玩家走,让玩家大约排第 2 或第 3 名:
+// offset 是相对玩家分数的差值(正数 = 排在玩家前面)。
+// Today 和 All Time 排第 2(只有 Alex 在前),This Week 排第 3(Alex、John 在前)。
+// 玩家还没有成绩时,用 fallback 的固定分数。
 const DEMO_PLAYERS = [
-  { name: 'Alex', scores: { today: 93, week: 94, all: 95 }, seed: 1 },
-  { name: 'John', scores: { today: 91, week: 90, all: 92 }, seed: 2 },
-  { name: 'May', scores: { today: 88, week: 89, all: 90 }, seed: 3 },
-  { name: 'Philip', scores: { today: 81, week: 84, all: 86 }, seed: 4 },
-  { name: 'Lina', scores: { today: 76, week: 80, all: 83 }, seed: 5 }
+  { name: 'Alex', offset: { today: 4, week: 5, all: 3 }, fallback: 82, seed: 1 },
+  { name: 'John', offset: { today: -2, week: 2, all: -3 }, fallback: 78, seed: 2 },
+  { name: 'May', offset: { today: -5, week: -3, all: -6 }, fallback: 74, seed: 3 },
+  { name: 'Philip', offset: { today: -9, week: -7, all: -10 }, fallback: 69, seed: 4 },
+  { name: 'Lina', offset: { today: -14, week: -12, all: -15 }, fallback: 63, seed: 5 }
 ]
+
+function demoScore(player, period, myScore) {
+  if (myScore === null) return player.fallback
+  return Math.max(1, Math.min(99, myScore + player.offset[period]))
+}
 
 // 根据种子生成一条稳定的示例曲线(每次渲染都一样)
 function demoCurve(seed, score) {
@@ -90,13 +100,12 @@ export default function RankPage({ history, profile, onStart }) {
   }
 
   const rows = [
-    ...DEMO_PLAYERS.map(player => ({
-      name: player.name,
-      score: player.scores[period],
-      curve: demoCurve(player.seed, player.scores[period])
-    })),
+    ...DEMO_PLAYERS.map(player => {
+      const score = demoScore(player, period, me ? me.score : null)
+      return { name: player.name, score, curve: demoCurve(player.seed, score) }
+    }),
     ...(me ? [me] : [])
-  ].sort((a, b) => b.score - a.score)
+  ].sort((a, b) => b.score - a.score || (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0))
 
   const maxIndex = Math.max(20, scores.length)
   const ticks = [5, 10, 15, 20].map(n => Math.round((n / 20) * maxIndex))

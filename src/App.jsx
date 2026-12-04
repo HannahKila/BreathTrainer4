@@ -1139,44 +1139,23 @@ function App() {
         </section>
       )}
 
-      <div className="connection-controls">
-        {bridgeState !== 'unavailable' ? (
-          // 通过电脑上的桥接连接(电脑和手机都一样)
-          <span className={`sensor-status${isConnected ? ' live' : ''}`}>
-            <i aria-hidden="true" />
-            {isConnected
-              ? 'Sensor connected'
-              : bridgeState === 'connecting'
-                ? 'Connecting...'
-                : 'Plug the Arduino into the computer running the app'}
-          </span>
-        ) : isConnected ? (
-          <button onClick={disconnectSerial} className="connect-button">
-            Disconnect USB
-          </button>
-        ) : (
-          <>
-            {serialSupported && (
-              <button onClick={connectSerial} className="connect-button">
-                Connect USB
-              </button>
-            )}
-            <button onClick={connectBridge} className="connect-button">
-              Retry bridge
+      {/* 连接是自动的(电脑上的 sensor-bridge),界面上不显示连接控件。
+          只有在没有桥接时(比如静态部署),才显示浏览器直连 USB 的备用按钮。 */}
+      {(bridgeState === 'unavailable' || error) && (
+        <div className="connection-controls">
+          {bridgeState === 'unavailable' && !isConnected && serialSupported && (
+            <button onClick={connectSerial} className="connect-button">
+              Connect USB
             </button>
-          </>
-        )}
-
-        <button
-          onClick={toggleTraining}
-          className="session-button"
-          disabled={!isConnected}
-        >
-          {isTraining ? 'End session' : 'Begin session'}
-        </button>
-
-        {error && <p className="error-text">{error}</p>}
-      </div>
+          )}
+          {bridgeState === 'unavailable' && !isConnected && (
+            <button onClick={connectBridge} className="connect-button">
+              Retry
+            </button>
+          )}
+          {error && <p className="error-text">{error}</p>}
+        </div>
+      )}
       </>)}
 
       <nav className="bottom-nav" aria-label="Main navigation">
