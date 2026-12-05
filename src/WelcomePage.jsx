@@ -2,9 +2,14 @@ import { useState } from 'react'
 
 const LEAVE_MS = 650
 
-// 初始欢迎页:点 Start 后淡出,进入 Train 页
-export default function WelcomePage({ onStart }) {
+// 产品背面渲染图:放在 public/device.png(没有时显示一个白色的占位轮廓)
+const DEVICE_IMAGE = '/device.png'
+
+// 初始欢迎页(设备卡片样式):左上角产品名 + 电量 / 连接状态,中间产品图,右下角开始按钮。
+// 点开始后淡出,进入 Train 页。
+export default function WelcomePage({ onStart, connected }) {
   const [leaving, setLeaving] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
 
   function handleStart() {
     if (leaving) return
@@ -31,14 +36,47 @@ export default function WelcomePage({ onStart }) {
         </span>
       </div>
 
-      <div className="welcome-title">
-        <p>Welcome to</p>
-        <h1>BreatheTrainer</h1>
-      </div>
+      <div className="device-card">
+        <header className="device-head">
+          <p>Welcome to</p>
+          <h1>BreatheTrainer</h1>
+          <div className="device-status">
+            {/* 电量:设备由 USB 供电,显示为满电 + 充电标记 */}
+            <span className="device-chip" title="Battery: USB powered">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="7" y="4" width="10" height="17" rx="2" />
+                <path d="M10 2.5h4" />
+                <path className="fill" d="M12.8 7.5 10 13h2.4l-1.2 4.5L14 12h-2.4z" />
+              </svg>
+              <span>100%</span>
+            </span>
+            {/* 连接:传感器有数据时点亮 */}
+            <span className={`device-chip${connected ? ' on' : ' off'}`} title={connected ? 'Sensor connected' : 'Sensor not connected'}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9.5a11.5 11.5 0 0 1 16 0" />
+                <path d="M7 12.8a7 7 0 0 1 10 0" />
+                <path d="M10 16a2.8 2.8 0 0 1 4 0" />
+                <circle className="fill" cx="12" cy="19" r="1.2" />
+              </svg>
+              <span>{connected ? 'Connected' : 'Offline'}</span>
+            </span>
+          </div>
+        </header>
 
-      <button type="button" className="welcome-start" onClick={handleStart}>
-        Start
-      </button>
+        <div className="device-visual">
+          {imageFailed ? (
+            <span className="device-placeholder" aria-hidden="true" />
+          ) : (
+            <img src={DEVICE_IMAGE} alt="BreatheTrainer device" onError={() => setImageFailed(true)} />
+          )}
+        </div>
+
+        <button type="button" className="device-start" onClick={handleStart} aria-label="Start">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h13M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </div>
     </section>
   )
 }

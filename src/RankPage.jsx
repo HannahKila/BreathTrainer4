@@ -58,16 +58,29 @@ const CHART_W = 340
 const CHART_H = 130
 const PAD_L = 10
 
-function trendPath(values) {
-  if (values.length === 0) return ''
-  const maxIndex = Math.max(20, values.length)
-  const points = values.map((v, i) => ({
-    x: PAD_L + ((i + 1) / maxIndex) * (CHART_W - PAD_L - 8),
-    y: CHART_H - 8 - (v / 100) * (CHART_H - 16)
+const PAD_R = 8
+const PAD_Y = 12
+
+// 把每次练习的稳定度换成图上的点:横向铺满整个图,纵向按这段时间的最高/最低分自动缩放
+function trendPoints(values) {
+  if (values.length === 0) return []
+  const lo = Math.max(0, Math.min(...values) - 8)
+  const hi = Math.min(100, Math.max(...values) + 8)
+  const span = Math.max(hi - lo, 10)
+  const mid = (lo + hi) / 2
+  const bottom = mid - span / 2
+  const width = CHART_W - PAD_L - PAD_R
+  return values.map((v, i) => ({
+    x: values.length === 1 ? PAD_L + width / 2 : PAD_L + (i / (values.length - 1)) * width,
+    y: CHART_H - PAD_Y - ((v - bottom) / span) * (CHART_H - PAD_Y * 2)
   }))
+}
+
+function trendPath(points) {
+  if (points.length === 0) return ''
   if (points.length === 1) {
-    const p = points[0]
-    return `M ${PAD_L} ${p.y} L ${p.x} ${p.y}`
+    const { y } = points[0]
+    return `M ${PAD_L} ${y} L ${CHART_W - PAD_R} ${y}`
   }
   let d = `M ${points[0].x} ${points[0].y}`
   for (let i = 0; i < points.length - 1; i++) {
@@ -77,6 +90,21 @@ function trendPath(values) {
     d += ` C ${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`
   }
   return d
+}
+
+// 横轴刻度:第几次练习,最多显示 5 个
+function trendTicks(count) {
+  if (count === 0) return []
+  if (count === 1) return [{ label: 1, left: 50 }]
+  const step = Math.max(1, Math.ceil((count - 1) / 4))
+  const ticks = []
+  for (let i = 0; i < count; i += step) ticks.push(i)
+  if (ticks[ticks.length - 1] !== count - 1) {
+    if (count - 1 - ticks[ticks.length - 1] < step / 2) ticks.pop()
+    ticks.push(count - 1)
+  }
+  const width = CHART_W - PAD_L - PAD_R
+  return ticks.map(i => ({ label: i + 1, left: ((PAD_L + (i / (count - 1)) * width) / CHART_W) * 100 }))
 }
 
 export default function RankPage({ history, profile, onStart }) {
@@ -107,8 +135,8 @@ export default function RankPage({ history, profile, onStart }) {
     ...(me ? [me] : [])
   ].sort((a, b) => b.score - a.score || (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0))
 
-  const maxIndex = Math.max(20, scores.length)
-  const ticks = [5, 10, 15, 20].map(n => Math.round((n / 20) * maxIndex))
+  const points = trendPoints(scores)
+  const ticks = trendTicks(scores.length)
 
   return (
     <section className="rank-page" aria-label="Stability ranking">
@@ -161,11 +189,20 @@ export default function RankPage({ history, profile, onStart }) {
               y2={(i / 4) * (CHART_H - 2) + 1}
             />
           ))}
-          <path className="trend-line" d={trendPath(scores)} />
+          <path className="trend-line" d={trendPath(points)} />
         </svg>
+        {points.length > 0 && (
+          <span
+            className="trend-dot"
+            style={{
+              left: `${(points[points.length - 1].x / CHART_W) * 100}%`,
+              top: `${(points[points.length - 1].y / CHART_H) * 130}px`
+            }}
+          />
+        )}
         <div className="trend-ticks">
           {ticks.map(tick => (
-            <span key={tick} style={{ left: `${(tick / maxIndex) * 100}%` }}>{tick}</span>
+            <span key={tick.label} style={{ left: `${tick.left}%` }}>{tick.label}</span>
           ))}
         </div>
         {scores.length === 0 && (

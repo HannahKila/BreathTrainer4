@@ -33,6 +33,12 @@ export default function sensorBridge() {
   let reader = null // { stop() }
   let retryTimer = null
   let buffer = ''
+  let lineCount = 0
+  let rate = 0 // 最近一秒收到的读数个数(Hz)
+  setInterval(() => {
+    rate = lineCount
+    lineCount = 0
+  }, 1000).unref?.()
 
   const send = (res, chunk) => {
     try {
@@ -55,7 +61,9 @@ export default function sensorBridge() {
     buffer = lines.pop() ?? ''
     for (const line of lines) {
       const value = line.trim()
-      if (value !== '') broadcast(`data: ${value}\n\n`)
+      if (value === '') continue
+      lineCount++
+      broadcast(`data: ${value}\n\n`)
     }
   }
 
@@ -130,6 +138,12 @@ export default function sensorBridge() {
   }
 
   function handler(req, res, next) {
+    // 设备页用:测 ping,并告诉网页采样率和端口
+    if (req.url?.startsWith('/sensor/ping')) {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      res.end(JSON.stringify({ ...state, rate: state.connected ? rate : 0 }))
+      return
+    }
     if (!req.url?.startsWith('/sensor/stream')) return next()
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import DevicePage from './DevicePage.jsx'
 import HomePage from './HomePage.jsx'
 import RankPage from './RankPage.jsx'
 import WelcomePage from './WelcomePage.jsx'
@@ -48,10 +49,12 @@ const WAVE_SMOOTH_SIGMA = 6
 const PEAK_DECAY_MS = 1500
 // 练习结束:实时曲线淡出的时长,之后再显现整场练习的结果曲线
 const FADE_OUT_MS = 700
+const STABILITY_SKIP_MS = 2000 // 平稳度:开始吹气后的前 2 秒(上升阶段)不计入
+const STABILITY_TAIL_MS = 400  // 平稳度:最后收气下落的一小段不计入
 
 // 训练中的波点动画:行数和列数
-const DOT_ROWS = 4
-const DOT_COLS = 9
+const DOT_ROWS = 8
+const DOT_COLS = 21
 
 // 5. 自动归零:不吹气时缓慢跟踪传感器的静止读数,抵消零点漂移
 const BASELINE_TRACK_BAND = 1.5 // 和静止值相差小于这个数时,视为没在吹气
@@ -95,6 +98,8 @@ function App() {
   // 每次打开 App 先显示欢迎页,点 Start 进入 Train 页
   const [showWelcome, setShowWelcome] = useState(true)
   const [profile, setProfile] = useState(loadProfile)
+  // 灵敏度(设备页可调,存在个人资料里):只放大/缩小曲线高度,不影响吹气判断和成绩
+  const sensitivity = profile.sensitivity ?? 1
   const [history, setHistory] = useState(loadHistory)
   // 已保存过的那次练习(用开始时间标识),避免重复保存
   const savedSessionRef = useRef(null)
@@ -538,7 +543,7 @@ function App() {
 
       return envelope < 0.008
         ? 0
-        : pressureToHeight(pressure) * WAVE_HEIGHT * envelope
+        : pressureToHeight(pressure * sensitivity) * WAVE_HEIGHT * envelope
     })
 
     // 高斯平滑,让曲线像柔和的波浪
@@ -762,20 +767,35 @@ function App() {
   // 训练中:波点动画随当前气息强弱放大(0~1)
   const breathLevel = Math.min(1, currentDelta / WAVE_HEIGHT)
 
-  // 结束后的结果:练习时长 + 吹气时气压的波动(标准差,kPa)
+  // 结束后的结果:练习时长 + 平稳度
+  // 平稳度只看“吹起来以后、稳在高处”的那段:
+  // 开始吹气后的前 STABILITY_SKIP_MS(上升阶段)和最后 STABILITY_TAIL_MS(收气下落)都不算,
+  // 剩下部分的气压标准差(kPa)越小越平稳。
   const resultStats = (() => {
     if (!sessionComplete) return null
-    const blowingKpa = smoothSamples
-      .map(sample => toKpa(sample.value))
-      .filter(kpa => kpa >= toKpa(BLOW_START_THRESHOLD))
-    const n = blowingKpa.length || 1
-    const mean = blowingKpa.reduce((sum, v) => sum + v, 0) / n
-    const variance = blowingKpa.reduce((sum, v) => sum + (v - mean) ** 2, 0) / n
+    const threshold = toKpa(BLOW_START_THRESHOLD)
+    const blowing = smoothSamples
+      .map(sample => ({ time: sample.time, kpa: toKpa(sample.value) }))
+      .filter(sample => sample.kpa >= threshold)
+
+    let steady = []
+    if (blowing.length > 0) {
+      const start = blowing[0].time + STABILITY_SKIP_MS
+      const end = blowing[blowing.length - 1].time - STABILITY_TAIL_MS
+      steady = blowing.filter(sample => sample.time >= start && sample.time <= end)
+      // 吹得太短(不到约 2.5 秒)时,退而用后半段来算
+      if (steady.length < 10) steady = blowing.slice(Math.floor(blowing.length / 2))
+    }
+
+    const values = steady.map(sample => sample.kpa)
+    const n = values.length || 1
+    const mean = values.reduce((sum, v) => sum + v, 0) / n
+    const variance = values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / n
     const fluctuateKpa = Math.sqrt(variance)
     return {
       lengthSec: duration,
       fluctuateKpa,
-      hasBlown: blowingKpa.length > 0,
+      hasBlown: blowing.length > 0,
       length: `${duration.toFixed(1)}s`,
       fluctuate: `±${fluctuateKpa.toFixed(2)}`
     }
@@ -842,6 +862,14 @@ function App() {
           history={history}
           profile={profile}
           onStart={() => setActiveTab('Train')}
+        />
+      )}
+
+      {activeTab === 'Device' && (
+        <DevicePage
+          connected={isConnected}
+          sensitivity={sensitivity}
+          onSensitivityChange={value => updateProfile({ ...profile, sensitivity: value })}
         />
       )}
 
@@ -1136,6 +1164,7 @@ function App() {
               return (
                 <span key={i} className="dot-cell" style={{ '--d': d }}>
                   <i className="dot" />
+                  <i className="dot-lit" />
                 </span>
               )
             })}
@@ -1166,7 +1195,7 @@ function App() {
             onClick={() => setShowFluctuateValue(v => !v)}
             aria-pressed={showFluctuateValue}
           >
-            <span>fluctuate</span>
+            <span>stability</span>
             <strong key={showFluctuateValue ? 'value' : 'rating'}>
               {showFluctuateValue ? (
                 <>
@@ -1232,10 +1261,23 @@ function App() {
           </svg>
           <span>Rank</span>
         </button>
+
+        <button
+          className={activeTab === 'Device' ? 'selected' : ''}
+          onClick={() => setActiveTab('Device')}
+        >
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M16.5 4h7l1.5 6c2.6 3 3.4 6.6 3 10.5-.4 4-1.6 7.5-1.6 11.5 0 2.2-1.6 4-3.8 4h-5.2c-2.2 0-3.8-1.8-3.8-4 0-4-1.2-7.5-1.6-11.5-.4-3.9.4-7.5 3-10.5z" />
+            <path d="M15 10h10" />
+            <circle cx="20" cy="17" r="1.2" />
+          </svg>
+          <span>Device</span>
+        </button>
       </nav>
 
       {showWelcome && (
         <WelcomePage
+          connected={isConnected}
           onStart={() => {
             setActiveTab('Train')
             setShowWelcome(false)
