@@ -107,7 +107,7 @@ function trendTicks(count) {
   return ticks.map(i => ({ label: i + 1, left: ((PAD_L + (i / (count - 1)) * width) / CHART_W) * 100 }))
 }
 
-export default function RankPage({ history, profile, onStart }) {
+export default function RankPage({ history, profile, onBack }) {
   const [period, setPeriod] = useState('today')
   const since = periodStart(period)
   const sessions = history
@@ -145,9 +145,9 @@ export default function RankPage({ history, profile, onStart }) {
           <h1>Breathe Trainer</h1>
           <p>Stability Ranking</p>
         </div>
-        <button type="button" className="icon-button" onClick={onStart} aria-label="Go to training">
+        <button type="button" className="icon-button" onClick={onBack} aria-label="Back to training">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h15M13 6l6 6-6 6" />
+            <path d="M20 12H5M11 6l-6 6 6 6" />
           </svg>
         </button>
       </header>

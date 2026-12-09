@@ -1,19 +1,33 @@
 // Breathe Trainer — UNO R4 WiFi, USB only
 //
-// Reads the pressure sensor on A1 and prints the change from the resting
+// Reads the pressure sensor on A0 and prints the change from the resting
 // baseline over USB (115200), one number per line — the same output as the
 // original breathTrainer.ino, which the app's sensor bridge reads.
 //
 // While you blow, the on-board 12×8 LED matrix shows rings rippling out
 // from the centre. Blow harder → the rings travel faster and appear more often.
 //
+// Battery light (white LED):
+//   LED long leg (+) → pin 7 → LED → 220Ω resistor → GND
+//   - Steady on  = powered / charging
+//   - Blinking   = battery low, please charge (demo: starts LOW_BATTERY_AFTER_MS after power-on)
+//   Once a second the board also prints "BAT:charging" or "BAT:low",
+//   which the app shows on the start page and the Device page.
+//
 // No extra libraries needed (Arduino_LED_Matrix comes with the UNO R4 core).
 
 #include "Arduino_LED_Matrix.h"
 
-const int pressurePin = A1;
+const int pressurePin = A0;  // sensor signal wire
 const unsigned long SAMPLE_INTERVAL_MS = 20;   // 50 readings per second
 const unsigned long FRAME_INTERVAL_MS = 50;    // 20 animation frames per second
+
+// Battery light
+const int LED_PIN = 7;                                   // white LED (+ 220Ω resistor to GND)
+const unsigned long LOW_BATTERY_AFTER_MS = 2UL * 60 * 1000; // 2 minutes after power-on
+const unsigned long BLINK_INTERVAL_MS = 500;             // blink speed when low
+const unsigned long BATTERY_REPORT_MS = 1000;            // tell the app once a second
+unsigned long lastBatteryReportAt = 0;
 
 // Blow detection (in ADC counts; resting noise is about ±1)
 const float BLOW_ON = 3.0;     // smoothed |change| above this → blowing
@@ -82,9 +96,23 @@ void drawRipple() {
   matrix.renderBitmap(frame, 8, 12);
 }
 
+// Steady while "charging", blinking once the battery is low
+void updateBatteryLight(unsigned long now) {
+  bool low = now >= LOW_BATTERY_AFTER_MS;
+  bool on = low ? (now / BLINK_INTERVAL_MS) % 2 == 0 : true;
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+
+  if (now - lastBatteryReportAt >= BATTERY_REPORT_MS) {
+    lastBatteryReportAt = now;
+    Serial.println(low ? "BAT:low" : "BAT:charging");
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   matrix.begin();
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH); // light up as soon as it gets power
 
   // Stay still for the first 2 seconds — don't blow
   long total = 0;
@@ -119,4 +147,6 @@ void loop() {
     lastFrameAt = now;
     drawRipple();
   }
+
+  updateBatteryLight(now);
 }

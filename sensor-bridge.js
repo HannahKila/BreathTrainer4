@@ -62,7 +62,7 @@ export default function sensorBridge() {
     for (const line of lines) {
       const value = line.trim()
       if (value === '') continue
-      lineCount++
+      if (!value.startsWith('BAT:')) lineCount++ // 采样率只算气压读数
       broadcast(`data: ${value}\n\n`)
     }
   }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { batteryLabel } from './battery.js'
 
 // 灵敏度档位:乘在气压上,只影响曲线的高度(越高 = 轻轻吹也能画得很高)
 export const SENSITIVITY_MIN = 0.5
@@ -45,7 +46,7 @@ function usePing() {
   return info
 }
 
-export default function DevicePage({ connected, sensitivity, onSensitivityChange }) {
+export default function DevicePage({ connected, battery, sensitivity, onSensitivityChange }) {
   const { ping, rate, port, reachable } = usePing()
   const pingQuality = ping === null ? '' : ping < 60 ? 'good' : ping < 150 ? 'ok' : 'slow'
 
@@ -55,7 +56,11 @@ export default function DevicePage({ connected, sensitivity, onSensitivityChange
       value: connected ? 'Connected' : 'Offline',
       tone: connected ? 'good' : 'off'
     },
-    { label: 'Battery', value: 'USB powered · 100%' },
+    {
+      label: 'Battery',
+      value: batteryLabel(battery, connected),
+      tone: battery === 'charging' ? 'good' : battery === 'low' ? 'low' : ''
+    },
     {
       label: 'Ping',
       value: ping === null ? '—' : `${ping} ms`,

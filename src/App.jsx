@@ -108,6 +108,8 @@ function App() {
   const eventSourceRef = useRef(null)
   // 'connecting' | 'ready'(桥接在线) | 'unavailable'(没有桥接,比如静态部署)
   const [bridgeState, setBridgeState] = useState('connecting')
+  // 电量:'unknown'(没收到 / 旧程序)、'charging'(接上电源,灯常亮)、'low'(灯闪烁,需要充电)
+  const [battery, setBattery] = useState('unknown')
   const serialSupported = typeof navigator !== 'undefined' && 'serial' in navigator
   const readerRef = useRef(null)
   const startedAtRef = useRef(null)
@@ -133,8 +135,15 @@ function App() {
 
   // 处理传感器发来的一个读数(USB 和 WiFi 共用)
   function handleReading(text) {
-    const reading = Number(String(text).trim())
-    if (String(text).trim() === '' || !Number.isFinite(reading)) return
+    const line = String(text).trim()
+    // 电量状态行:Arduino 每秒发一次 "BAT:charging" 或 "BAT:low"
+    if (line.startsWith('BAT:')) {
+      const next = line.slice(4)
+      if (next === 'charging' || next === 'low') setBattery(next)
+      return
+    }
+    const reading = Number(line)
+    if (line === '' || !Number.isFinite(reading)) return
 
     const now = Date.now()
 
@@ -232,6 +241,7 @@ function App() {
       const { connected } = JSON.parse(event.data)
       if (connected) resetConnectionState()
       setIsConnected(connected)
+      if (!connected) setBattery('unknown')
       setStatus(connected ? 'Connected · Receiving data' : 'Waiting for Arduino on USB...')
     })
     source.onmessage = event => {
@@ -244,9 +254,11 @@ function App() {
         eventSourceRef.current = null
         setBridgeState('unavailable')
         setIsConnected(false)
+        setBattery('unknown')
         setStatus('Disconnected')
       } else {
         setIsConnected(false)
+        setBattery('unknown')
         setStatus('Reconnecting...')
       }
     }
@@ -321,6 +333,8 @@ function App() {
       }
 
       setIsConnected(false)
+
+      setBattery('unknown')
       setStatus('Disconnected')
     }
   }
@@ -861,13 +875,14 @@ function App() {
         <RankPage
           history={history}
           profile={profile}
-          onStart={() => setActiveTab('Train')}
+          onBack={() => setActiveTab('Train')}
         />
       )}
 
       {activeTab === 'Device' && (
         <DevicePage
           connected={isConnected}
+          battery={battery}
           sensitivity={sensitivity}
           onSensitivityChange={value => updateProfile({ ...profile, sensitivity: value })}
         />
@@ -1208,6 +1223,15 @@ function App() {
             </strong>
             <em>{showFluctuateValue ? 'tap for rating' : 'tap for details'}</em>
           </button>
+          <button type="button" className="rank-link" onClick={() => setActiveTab('Rank')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20V13h4v7M10 20V6h4v14M16 20v-9h4v9" />
+            </svg>
+            See your ranking
+            <svg className="rank-link-arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
         </section>
       )}
 
@@ -1243,7 +1267,7 @@ function App() {
         </button>
 
         <button
-          className={activeTab === 'Train' ? 'selected' : ''}
+          className={activeTab === 'Train' || activeTab === 'Rank' ? 'selected' : ''}
           onClick={() => setActiveTab('Train')}
         >
           <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -1252,15 +1276,6 @@ function App() {
           <span>Train</span>
         </button>
 
-        <button
-          className={activeTab === 'Rank' ? 'selected' : ''}
-          onClick={() => setActiveTab('Rank')}
-        >
-          <svg viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M5 35V22h9v13M15.5 35V9h9v26M26 35V16h9v19M3 35h34" />
-          </svg>
-          <span>Rank</span>
-        </button>
 
         <button
           className={activeTab === 'Device' ? 'selected' : ''}
@@ -1278,6 +1293,7 @@ function App() {
       {showWelcome && (
         <WelcomePage
           connected={isConnected}
+          battery={battery}
           onStart={() => {
             setActiveTab('Train')
             setShowWelcome(false)

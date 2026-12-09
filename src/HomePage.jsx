@@ -3,6 +3,9 @@ import BlurArt from './BlurArt.jsx'
 import CurveThumb from './CurveThumb.jsx'
 import { formatDate } from './storage.js'
 
+// 主页默认只显示最近两条历史记录,点 Show all 展开
+const HISTORY_PREVIEW = 2
+
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
 // 演示用的打卡:今天之前的第 1、3 天显示为已打卡(淡红色)。
@@ -72,6 +75,7 @@ function resizeImage(file, size = 160) {
 export default function HomePage({ profile, onProfileChange, history, onStart }) {
   const fileRef = useRef(null)
   const [editingName, setEditingName] = useState(false)
+  const [showAllHistory, setShowAllHistory] = useState(false)
   const name = profile.name.trim()
 
   const today = new Date()
@@ -176,26 +180,33 @@ export default function HomePage({ profile, onProfileChange, history, onStart })
         </span>
       </button>
 
-      <h2 className="section-title">Courses</h2>
-      <div className="courses-grid">
-        {COURSES.map(course => (
-          <article key={course.title} className={`course-card ${course.size}`}>
-            <BlurArt variant={course.art} />
-            <strong>{course.title}</strong>
-            <span>{course.note}</span>
-          </article>
-        ))}
+      <div className="section-head">
+        <h2 className="section-title">History</h2>
+        {history.length > HISTORY_PREVIEW && (
+          <button
+            type="button"
+            className="section-toggle"
+            onClick={() => setShowAllHistory(v => !v)}
+            aria-expanded={showAllHistory}
+          >
+            {showAllHistory ? 'Show less' : `Show all (${history.length})`}
+            <svg viewBox="0 0 24 24" aria-hidden="true" className={showAllHistory ? 'up' : ''}>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        )}
       </div>
-
-      <h2 className="section-title">History</h2>
       {history.length === 0 ? (
         <p className="empty-note">
           No sessions yet. Finish a training session and it will show up here.
         </p>
       ) : (
         <ul className="history-list">
-          {history.map(item => (
-            <li key={item.id} className="history-item glass">
+          {(showAllHistory ? history : history.slice(0, HISTORY_PREVIEW)).map((item, index) => (
+            <li
+              key={item.id}
+              className={`history-item glass${index >= HISTORY_PREVIEW ? ' history-extra' : ''}`}
+            >
               <div className="history-meta">
                 <span className="history-date">{formatDate(item.date)}</span>
                 <span className="history-values">
@@ -209,6 +220,18 @@ export default function HomePage({ profile, onProfileChange, history, onStart })
           ))}
         </ul>
       )}
+
+      <h2 className="section-title">Courses</h2>
+      <div className="courses-grid">
+        {COURSES.map(course => (
+          <article key={course.title} className={`course-card ${course.size}`}>
+            <BlurArt variant={course.art} />
+            <strong>{course.title}</strong>
+            <span>{course.note}</span>
+          </article>
+        ))}
+      </div>
+
     </section>
   )
 }

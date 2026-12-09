@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { batteryLabel } from './battery.js'
 
 const LEAVE_MS = 650
 
@@ -7,7 +8,7 @@ const DEVICE_IMAGE = '/device.png'
 
 // 初始欢迎页(设备卡片样式):左上角产品名 + 电量 / 连接状态,中间产品图,右下角开始按钮。
 // 点开始后淡出,进入 Train 页。
-export default function WelcomePage({ onStart, connected }) {
+export default function WelcomePage({ onStart, connected, battery }) {
   const [leaving, setLeaving] = useState(false)
   const [imageFailed, setImageFailed] = useState(false)
 
@@ -41,14 +42,18 @@ export default function WelcomePage({ onStart, connected }) {
           <p>Welcome to</p>
           <h1>BreatheTrainer</h1>
           <div className="device-status">
-            {/* 电量:设备由 USB 供电,显示为满电 + 充电标记 */}
-            <span className="device-chip" title="Battery: USB powered">
+            {/* 电量:接上电源 = 充电中(闪电);2 分钟后 Arduino 报告电量低,图标变红闪烁 */}
+            <span className={`device-chip battery-${battery}`} title={`Battery: ${batteryLabel(battery, connected)}`}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="7" y="4" width="10" height="17" rx="2" />
                 <path d="M10 2.5h4" />
-                <path className="fill" d="M12.8 7.5 10 13h2.4l-1.2 4.5L14 12h-2.4z" />
+                {battery === 'low' ? (
+                  <rect className="fill" x="9" y="16.5" width="6" height="2.5" rx=".6" />
+                ) : (
+                  <path className="fill" d="M12.8 7.5 10 13h2.4l-1.2 4.5L14 12h-2.4z" />
+                )}
               </svg>
-              <span>100%</span>
+              <span>{batteryLabel(battery, connected)}</span>
             </span>
             {/* 连接:传感器有数据时点亮 */}
             <span className={`device-chip${connected ? ' on' : ' off'}`} title={connected ? 'Sensor connected' : 'Sensor not connected'}>
