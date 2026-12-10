@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import DevicePage from './DevicePage.jsx'
+import { BATTERY_STATES, sendChargeCommand } from './battery.js'
 import HomePage from './HomePage.jsx'
 import RankPage from './RankPage.jsx'
 import WelcomePage from './WelcomePage.jsx'
@@ -108,7 +109,7 @@ function App() {
   const eventSourceRef = useRef(null)
   // 'connecting' | 'ready'(桥接在线) | 'unavailable'(没有桥接,比如静态部署)
   const [bridgeState, setBridgeState] = useState('connecting')
-  // 电量:'unknown'(没收到 / 旧程序)、'charging'(接上电源,灯常亮)、'low'(灯闪烁,需要充电)
+  // 电量:'unknown'(没收到 / 旧程序)、'ok'(灯常亮)、'charging'(常亮+短暂熄灭)、'low'(灯闪烁,需要充电)
   const [battery, setBattery] = useState('unknown')
   const serialSupported = typeof navigator !== 'undefined' && 'serial' in navigator
   const readerRef = useRef(null)
@@ -139,7 +140,7 @@ function App() {
     // 电量状态行:Arduino 每秒发一次 "BAT:charging" 或 "BAT:low"
     if (line.startsWith('BAT:')) {
       const next = line.slice(4)
-      if (next === 'charging' || next === 'low') setBattery(next)
+      if (BATTERY_STATES.includes(next)) setBattery(next)
       return
     }
     const reading = Number(line)
@@ -834,6 +835,18 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionComplete])
 
+  // 设备页的充电按钮:通知 Arduino,并立即在界面上显示(Arduino 一秒内会确认)
+  async function toggleCharging() {
+    const on = battery !== 'charging'
+    const previous = battery
+    setBattery(on ? 'charging' : 'ok')
+    try {
+      if (!(await sendChargeCommand(on))) setBattery(previous)
+    } catch {
+      setBattery(previous)
+    }
+  }
+
   function updateProfile(next) {
     setProfile(next)
     saveProfile(next)
@@ -883,6 +896,7 @@ function App() {
         <DevicePage
           connected={isConnected}
           battery={battery}
+          onToggleCharging={toggleCharging}
           sensitivity={sensitivity}
           onSensitivityChange={value => updateProfile({ ...profile, sensitivity: value })}
         />

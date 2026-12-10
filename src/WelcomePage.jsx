@@ -42,16 +42,14 @@ export default function WelcomePage({ onStart, connected, battery }) {
           <p>Welcome to</p>
           <h1>BreatheTrainer</h1>
           <div className="device-status">
-            {/* 电量:接上电源 = 充电中(闪电);2 分钟后 Arduino 报告电量低,图标变红闪烁 */}
+            {/* 电量:满格 = 正常;闪电 = 充电中(设备页的充电按钮);电量低时图标变红闪烁 */}
             <span className={`device-chip battery-${battery}`} title={`Battery: ${batteryLabel(battery, connected)}`}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="7" y="4" width="10" height="17" rx="2" />
                 <path d="M10 2.5h4" />
-                {battery === 'low' ? (
-                  <rect className="fill" x="9" y="16.5" width="6" height="2.5" rx=".6" />
-                ) : (
-                  <path className="fill" d="M12.8 7.5 10 13h2.4l-1.2 4.5L14 12h-2.4z" />
-                )}
+                {battery === 'low' && <rect className="fill" x="9" y="16.5" width="6" height="2.5" rx=".6" />}
+                {battery === 'charging' && <path className="fill" d="M12.8 7.5 10 13h2.4l-1.2 4.5L14 12h-2.4z" />}
+                {(battery === 'ok' || battery === 'unknown') && <rect className="fill" x="9" y="6.5" width="6" height="12.5" rx=".6" />}
               </svg>
               <span>{batteryLabel(battery, connected)}</span>
             </span>

@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process'
 
 const BAUD = 115200
 const RETRY_MS = 2000
+const ALLOWED_COMMANDS = ['CHARGE ON', 'CHARGE OFF']
 
 function findPortUnix() {
   if (process.env.SENSOR_PORT) return process.env.SENSOR_PORT
@@ -30,7 +31,7 @@ function findPortUnix() {
 export default function sensorBridge() {
   const clients = new Set()
   let state = { connected: false, port: null }
-  let reader = null // { stop() }
+  let reader = null // { stop(), write(text) }
   let retryTimer = null
   let buffer = ''
   let lineCount = 0
@@ -101,18 +102,26 @@ export default function sensorBridge() {
     port.on('data', onData)
     port.on('close', () => onClosed(log))
     port.on('error', () => port.isOpen ? port.close() : onClosed(log))
-    reader = { stop: () => port.isOpen && port.close() }
+    reader = { stop: () => port.isOpen && port.close(), write: text => port.write(text) }
   }
 
   function openUnix(log) {
     const path = findPortUnix()
     if (!path) return scheduleRetry(log)
-    // Keep the device open on fd 3, set the baud rate on that same fd, then read it.
+    // Keep the device open (read + write) on fd 3 and set the baud rate on it.
+    // Our stdin (fd 4) is copied to the board — that's how the app sends commands;
+    // the board's output is read from fd 3.
     const child = spawn(
       'sh',
-      ['-c', 'exec 3<"$1" && stty ' + BAUD + ' raw -echo <&3 && exec cat <&3', 'sh', path],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
+      [
+        '-c',
+        'exec 3<>"$1" 4<&0 && stty ' + BAUD + ' raw -echo <&3 && { cat <&4 >&3 & } && exec cat <&3',
+        'sh',
+        path
+      ],
+      { stdio: ['pipe', 'pipe', 'pipe'] }
     )
+    child.stdin.on('error', () => {})
     let errText = ''
     child.stdout.on('data', chunk => {
       if (!state.connected) {
@@ -123,12 +132,19 @@ export default function sensorBridge() {
     })
     child.stderr.on('data', chunk => (errText += chunk))
     child.on('exit', () => {
+      child.stdin.end() // also stops the background writer
       if (/busy/i.test(errText)) {
         log(`[sensor] ${path} is busy — close the Arduino Serial Monitor or any browser tab using "Connect USB".`)
       }
       onClosed(log)
     })
-    reader = { stop: () => child.kill() }
+    reader = {
+      stop: () => {
+        child.stdin.end()
+        child.kill()
+      },
+      write: text => child.stdin.write(text)
+    }
   }
 
   function open(log) {
@@ -142,6 +158,24 @@ export default function sensorBridge() {
     if (req.url?.startsWith('/sensor/ping')) {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       res.end(JSON.stringify({ ...state, rate: state.connected ? rate : 0 }))
+      return
+    }
+    // 网页发给 Arduino 的指令(目前只有充电按钮)
+    if (req.url?.startsWith('/sensor/command') && req.method === 'POST') {
+      let body = ''
+      req.on('data', chunk => (body += chunk))
+      req.on('end', () => {
+        let command = ''
+        try {
+          command = JSON.parse(body).command
+        } catch {
+          // ignore bad input
+        }
+        const ok = ALLOWED_COMMANDS.includes(command) && Boolean(reader?.write)
+        if (ok) reader.write(command + '\n')
+        res.writeHead(ok ? 200 : 400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok }))
+      })
       return
     }
     if (!req.url?.startsWith('/sensor/stream')) return next()

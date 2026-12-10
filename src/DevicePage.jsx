@@ -46,7 +46,7 @@ function usePing() {
   return info
 }
 
-export default function DevicePage({ connected, battery, sensitivity, onSensitivityChange }) {
+export default function DevicePage({ connected, battery, onToggleCharging, sensitivity, onSensitivityChange }) {
   const { ping, rate, port, reachable } = usePing()
   const pingQuality = ping === null ? '' : ping < 60 ? 'good' : ping < 150 ? 'ok' : 'slow'
 
@@ -84,6 +84,20 @@ export default function DevicePage({ connected, battery, sensitivity, onSensitiv
 
       <div className="device-hero">
         <img src="/device.png" alt="BreatheTrainer device" />
+        {/* 充电按钮:点一下开始充电,再点一下停止 */}
+        <button
+          type="button"
+          className={`charge-button${battery === 'charging' ? ' active' : ''}`}
+          onClick={onToggleCharging}
+          disabled={!connected}
+          aria-pressed={battery === 'charging'}
+          aria-label={battery === 'charging' ? 'Stop charging' : 'Charge'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13.5 2.5 6 13.5h5l-1 8 7.5-11h-5z" />
+          </svg>
+          <span>{battery === 'charging' ? 'Charging' : 'Charge'}</span>
+        </button>
       </div>
 
       <div className="param-card glass">
