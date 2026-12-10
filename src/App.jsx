@@ -180,7 +180,11 @@ function App() {
       !isResting &&
       Math.abs(parsed) >= BLOW_START_THRESHOLD
     ) {
-      if (!hasBlownRef.current) firstBlowAtRef.current = now
+      if (!hasBlownRef.current) {
+        firstBlowAtRef.current = now
+        // 计时从第一次吹气开始(而不是一进入页面 / 点 Try again 就开始)
+        if (timeOriginRef.current === null) timeOriginRef.current = now
+      }
       hasBlownRef.current = true
       lastBlowAtRef.current = now
     }
@@ -217,7 +221,7 @@ function App() {
   function resetConnectionState() {
     baselineRef.current = null
     recentReadingsRef.current = []
-    timeOriginRef.current = Date.now()
+    timeOriginRef.current = null // 还没吹气:不显示计时
   }
 
   // 主要连接方式:运行 `npm run dev` 的电脑通过 USB 读 Arduino(sensor-bridge.js),
@@ -352,9 +356,9 @@ function App() {
     if (!isTraining) return undefined
 
     sessionTimerRef.current = window.setInterval(() => {
-      if (startedAtRef.current) {
+      if (firstBlowAtRef.current) {
         setDuration(
-          (Date.now() - startedAtRef.current) / 1000
+          (Date.now() - firstBlowAtRef.current) / 1000
         )
       }
     }, 100)
@@ -414,7 +418,8 @@ function App() {
     lastBlowAtRef.current = keepRecent ? now : null
     firstBlowAtRef.current = keepRecent ? now : null
     startedAtRef.current = keepRecent ? now - 1000 : now
-    timeOriginRef.current = startedAtRef.current
+    // 吹气自动开始时,0s 就是这口气开始的那一刻;Try again 则等到下一次吹气才开始计时
+    timeOriginRef.current = keepRecent ? now : null
     peakHoldRef.current = 0
     autoStartCountRef.current = 0
 
@@ -613,22 +618,24 @@ function App() {
   })()
 
   // 4. 实时模式下,竖向栅格和 x 轴刻度跟着曲线一起向左滚动
-  const timeOrigin = timeOriginRef.current ?? latestTime
+  // timeOrigin:第一次吹气的时间;还没吹气时为 null,x 轴不显示秒数
+  const timeOrigin = timeOriginRef.current
+  const gridOrigin = timeOrigin ?? 0
   const movingGridX = []
   const timeTicks = []
   if (!fullSessionView) {
     const windowStart = latestTime - WINDOW_MS
     const GRID_STEP_MS = 250
     for (
-      let t = Math.ceil((windowStart - timeOrigin) / GRID_STEP_MS) * GRID_STEP_MS;
-      t <= latestTime - timeOrigin;
+      let t = Math.ceil((windowStart - gridOrigin) / GRID_STEP_MS) * GRID_STEP_MS;
+      t <= latestTime - gridOrigin;
       t += GRID_STEP_MS
     ) {
-      movingGridX.push(timeToX(timeOrigin + t))
+      movingGridX.push(timeToX(gridOrigin + t))
     }
     for (
-      let sec = Math.ceil((windowStart - timeOrigin) / 1000);
-      sec <= Math.floor((latestTime - timeOrigin) / 1000);
+      let sec = timeOrigin === null ? 0 : Math.ceil((windowStart - timeOrigin) / 1000);
+      timeOrigin !== null && sec <= Math.floor((latestTime - timeOrigin) / 1000);
       sec++
     ) {
       if (sec < 0) continue
@@ -870,7 +877,11 @@ function App() {
         <span>9:41</span>
         <span className="status-icons">
           <i />
-          <i />
+          <svg className="status-wifi" viewBox="0 0 16 12" aria-hidden="true">
+            <path d="M8 11.6 5.6 9.2a3.4 3.4 0 0 1 4.8 0z" />
+            <path d="M3.9 7.4a5.8 5.8 0 0 1 8.2 0l1.1-1.1a7.4 7.4 0 0 0-10.4 0z" />
+            <path d="M1.1 4.6a9.8 9.8 0 0 1 13.8 0L16 3.5a11.4 11.4 0 0 0-16 0z" />
+          </svg>
           <b />
         </span>
       </div>

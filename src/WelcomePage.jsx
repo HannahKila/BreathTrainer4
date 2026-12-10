@@ -32,7 +32,11 @@ export default function WelcomePage({ onStart, connected, battery }) {
         <span>9:41</span>
         <span className="status-icons">
           <i />
-          <i />
+          <svg className="status-wifi" viewBox="0 0 16 12" aria-hidden="true">
+            <path d="M8 11.6 5.6 9.2a3.4 3.4 0 0 1 4.8 0z" />
+            <path d="M3.9 7.4a5.8 5.8 0 0 1 8.2 0l1.1-1.1a7.4 7.4 0 0 0-10.4 0z" />
+            <path d="M1.1 4.6a9.8 9.8 0 0 1 13.8 0L16 3.5a11.4 11.4 0 0 0-16 0z" />
+          </svg>
           <b />
         </span>
       </div>

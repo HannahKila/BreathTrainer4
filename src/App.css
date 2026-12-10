@@ -19,7 +19,7 @@ button { font: inherit; }
 .status-bar { height: 55px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; margin: 0 -28px; color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: .1px; }
 .status-icons { display: flex; align-items: center; gap: 4px; height: 16px; }
 .status-icons i:first-child { display: block; width: 19px; height: 12px; background: linear-gradient(to right, var(--ink) 0 3px, transparent 3px 5px, var(--ink) 5px 8px, transparent 8px 10px, var(--ink) 10px 14px, transparent 14px 16px, var(--ink) 16px 19px); clip-path: polygon(0 70%, 100% 0, 100% 100%, 0 100%); }
-.status-icons i:nth-child(2) { width: 16px; height: 12px; border: 2px solid var(--ink); border-top-color: transparent; border-left-color: transparent; border-radius: 2px 10px 2px 2px; transform: rotate(45deg) scale(.78); }
+.status-wifi { display: block; width: 16px; height: 12px; fill: currentColor; }
 .status-icons b { width: 24px; height: 12px; border: 1.5px solid var(--ink); border-radius: 4px; position: relative; }
 .status-icons b:before { content: ''; position: absolute; inset: 2px 4px 2px 2px; background: var(--ink); border-radius: 1px; }
 .status-icons b:after { content: ''; position: absolute; width: 2px; height: 5px; right: -4px; top: 2px; border-radius: 0 2px 2px 0; background: var(--ink); }
@@ -99,8 +99,7 @@ button.metric-card:active { transform: scale(.97); }
 .welcome-grain { position: absolute; inset: 0; opacity: .22; mix-blend-mode: soft-light; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 .welcome-status { position: relative; margin: 0; color: #fff6f1; }
 .welcome-status .status-icons i:first-child { background: linear-gradient(to right, #fff6f1 0 3px, transparent 3px 5px, #fff6f1 5px 8px, transparent 8px 10px, #fff6f1 10px 14px, transparent 14px 16px, #fff6f1 16px 19px); }
-.welcome-status .status-icons i:nth-child(2), .welcome-status .status-icons b { border-color: #fff6f1; }
-.welcome-status .status-icons i:nth-child(2) { border-top-color: transparent; border-left-color: transparent; }
+.welcome-status .status-icons b { border-color: #fff6f1; }
 .welcome-status .status-icons b:before, .welcome-status .status-icons b:after { background: #fff6f1; }
 @keyframes welcome-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes welcome-pulse { 0%, 100% { box-shadow: inset 0 2px 6px rgba(255, 230, 220, .25), 0 10px 30px rgba(120, 40, 25, .18), 0 0 0 0 rgba(255, 220, 205, .0); } 50% { box-shadow: inset 0 2px 6px rgba(255, 230, 220, .25), 0 10px 30px rgba(120, 40, 25, .18), 0 0 0 14px rgba(255, 220, 205, .14); } }
