@@ -69,3 +69,16 @@ export function formatDate(timestamp) {
 export function stabilityScore(fluctuate) {
   return Math.round(Math.max(0, Math.min(100, 100 - fluctuate * 100)))
 }
+
+// 小游戏 Seed Drift 的每一局:{ id, date, distance(米) }
+const GAME_KEY = 'breathTrainer.gameRuns'
+
+export function loadGameRuns() {
+  return read(GAME_KEY, [])
+}
+
+export function addGameRun(run) {
+  const next = [run, ...loadGameRuns()].slice(0, MAX_HISTORY)
+  write(GAME_KEY, next)
+  return next
+}

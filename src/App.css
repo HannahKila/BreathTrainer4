@@ -150,9 +150,9 @@ button.metric-card:active { transform: scale(.97); }
   100% { transform: translate(-30px, 60px) scale(.96) rotate(-15deg); }
 }
 /* Train 页:两个大水泡浮在图表和结果后面 */
-.page-train .jelly-1 { top: 210px; right: -190px; width: 420px; height: 440px; opacity: .85; }
-.page-train .jelly-2 { top: 300px; left: -200px; width: 400px; height: 460px; opacity: .85; }
-.page-train .jelly-3, .page-train .jelly-4 { opacity: 0; }
+.page-session .jelly-1, .page-train .jelly-1 { top: 210px; right: -190px; width: 420px; height: 440px; opacity: .85; }
+.page-session .jelly-2, .page-train .jelly-2 { top: 300px; left: -200px; width: 400px; height: 460px; opacity: .85; }
+.page-session .jelly-3, .page-session .jelly-4, .page-train .jelly-3, .page-train .jelly-4 { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .jelly { animation: none; } }
 .app > :not(.jelly-bg):not(.bottom-nav):not(.status-hidden):not(.welcome) { position: relative; z-index: 1; }
 
@@ -451,3 +451,25 @@ button.metric-card:active { transform: scale(.97); }
 /* 和 LED 一样:常亮,短暂熄灭,常亮 */
 @keyframes charge-blink { 0%, 10% { opacity: .15; } 10.01%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .charge-button.active svg { animation: none; } }
+
+/* 小游戏 Seed Drift */
+.game-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 8px; }
+.game-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 14px; }
+.game-score { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 16px; border-radius: 16px; }
+.game-score span { font-size: 13px; color: var(--ink-soft); }
+.game-score strong { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.game-stage { position: relative; flex: 1; min-height: 260px; border-radius: 24px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.game-stage canvas { position: absolute; inset: 0; display: block; }
+.game-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: rgba(250, 238, 232, .35); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); pointer-events: none; animation: card-reveal .4s ease-out both; }
+.game-overlay strong { font-size: 26px; font-weight: 700; color: var(--accent); animation: game-float 3.2s ease-in-out infinite; }
+.game-overlay span { font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
+.game-overlay.over { background: rgba(250, 238, 232, .7); }
+.game-overlay.over strong { animation: none; }
+.game-again { pointer-events: auto; margin-top: 10px; height: 46px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--accent); color: #fff8f4; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 20px rgba(217, 103, 74, .3); transition: transform .15s ease; }
+.game-again:active { transform: scale(.96); }
+.game-hint { margin: 12px 0 0; text-align: center; font-size: 12px; color: #bba29a; }
+@keyframes game-float { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .game-overlay strong { animation: none; } }
+
+.page-heading.has-back { display: flex; align-items: flex-start; justify-content: space-between; }
+.game-rank { pointer-events: auto; margin-top: 2px; padding: 6px 12px; border: 0; background: transparent; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

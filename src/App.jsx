@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import DevicePage from './DevicePage.jsx'
+import GamePage from './GamePage.jsx'
 import { BATTERY_STATES, sendChargeCommand } from './battery.js'
 import HomePage from './HomePage.jsx'
 import RankPage from './RankPage.jsx'
 import WelcomePage from './WelcomePage.jsx'
 import {
+  addGameRun,
   addHistory,
   downsampleCurve,
+  loadGameRuns,
   loadHistory,
   loadProfile,
   saveProfile,
@@ -96,12 +99,20 @@ function App() {
   const [samples, setSamples] = useState([])
   const [error, setError] = useState('')
   const [activeTab, setActiveTab] = useState('Train')
+  // 读数回调里要知道当前在哪个页面(只有曲线训练页会在吹气时自动开始练习)
+  const activeTabRef = useRef('Train')
+  activeTabRef.current = activeTab
+  // 小游戏用的实时气息大小(0~1),每个读数更新一次,不触发重新渲染
+  const gameBreathRef = useRef(0)
   // 每次打开 App 先显示欢迎页,点 Start 进入 Train 页
   const [showWelcome, setShowWelcome] = useState(true)
   const [profile, setProfile] = useState(loadProfile)
   // 灵敏度(设备页可调,存在个人资料里):只放大/缩小曲线高度,不影响吹气判断和成绩
   const sensitivity = profile.sensitivity ?? 1
+  const sensitivityRef = useRef(sensitivity)
+  sensitivityRef.current = sensitivity
   const [history, setHistory] = useState(loadHistory)
+  const [gameRuns, setGameRuns] = useState(loadGameRuns)
   // 已保存过的那次练习(用开始时间标识),避免重复保存
   const savedSessionRef = useRef(null)
 
@@ -172,6 +183,13 @@ function App() {
     }
     const parsed = reading - baselineRef.current
 
+    // 小游戏的气息:去掉静止噪声,映射到 0~1,再做平滑
+    const magnitude = Math.abs(parsed)
+    const gameTarget = magnitude < BLOW_END_THRESHOLD
+      ? 0
+      : pressureToHeight((magnitude - BLOW_END_THRESHOLD) * sensitivityRef.current)
+    gameBreathRef.current += (gameTarget - gameBreathRef.current) * 0.3
+
     setStatus('Connected · Receiving data')
 
     // 记录第一次和最后一次吹气的时间,结束时用来裁掉首尾的空白
@@ -191,7 +209,7 @@ function App() {
 
     // 还没开始练习时,一吹气就自动开始(结果页上不会自动开始,
     // 以免把刚出来的结果冲掉,要用 Begin session 重新开始)
-    if (!activeRef.current && !sessionCompleteRef.current) {
+    if (!activeRef.current && !sessionCompleteRef.current && activeTabRef.current === 'Session') {
       const blowingNow = !isResting && Math.abs(parsed) >= BLOW_START_THRESHOLD
       autoStartCountRef.current = blowingNow ? autoStartCountRef.current + 1 : 0
       if (autoStartCountRef.current >= START_CONFIRM_SAMPLES) {
@@ -891,15 +909,24 @@ function App() {
           profile={profile}
           onProfileChange={updateProfile}
           history={history}
-          onStart={() => setActiveTab('Train')}
+          onStart={() => setActiveTab('Session')}
         />
       )}
 
       {activeTab === 'Rank' && (
         <RankPage
-          history={history}
+          runs={gameRuns}
           profile={profile}
           onBack={() => setActiveTab('Train')}
+        />
+      )}
+
+      {activeTab === 'Train' && (
+        <GamePage
+          breathRef={gameBreathRef}
+          connected={isConnected}
+          onFinish={distance => setGameRuns(addGameRun({ id: Date.now(), date: Date.now(), distance }))}
+          onShowRank={() => setActiveTab('Rank')}
         />
       )}
 
@@ -913,10 +940,17 @@ function App() {
         />
       )}
 
-      {activeTab === 'Train' && (<>
-      <header className="page-heading">
-        <h1>Breathe Trainer</h1>
-        <p>Stability</p>
+      {activeTab === 'Session' && (<>
+      <header className="page-heading has-back">
+        <div>
+          <h1>Breathe Trainer</h1>
+          <p>Stability</p>
+        </div>
+        <button type="button" className="icon-button" onClick={() => setActiveTab('Home')} aria-label="Back to home">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12H5M11 6l-6 6 6 6" />
+          </svg>
+        </button>
       </header>
 
       <section
@@ -1248,15 +1282,6 @@ function App() {
             </strong>
             <em>{showFluctuateValue ? 'tap for rating' : 'tap for details'}</em>
           </button>
-          <button type="button" className="rank-link" onClick={() => setActiveTab('Rank')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 20V13h4v7M10 20V6h4v14M16 20v-9h4v9" />
-            </svg>
-            See your ranking
-            <svg className="rank-link-arrow" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
         </section>
       )}
 
@@ -1281,7 +1306,7 @@ function App() {
 
       <nav className="bottom-nav" aria-label="Main navigation">
         <button
-          className={activeTab === 'Home' ? 'selected' : ''}
+          className={activeTab === 'Home' || activeTab === 'Session' ? 'selected' : ''}
           onClick={() => setActiveTab('Home')}
         >
           <svg viewBox="0 0 40 40" aria-hidden="true">

@@ -162,7 +162,7 @@ export default function HomePage({ profile, onProfileChange, history, onStart })
         ))}
       </div>
 
-      {/* 演示图板:模糊动感画面 + 右下角 Start now */}
+      {/* 演示图板:点 Start now 进入曲线训练(稳定度练习) */}
       <button type="button" className="hero-board" onClick={onStart}>
         <BlurArt variant="hero" />
         <span className="hero-copy">
