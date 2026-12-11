@@ -7,12 +7,13 @@
 // While you blow, the on-board 12×8 LED matrix shows rings rippling out
 // from the centre. Blow harder → the rings travel faster and appear more often.
 //
-// Battery light (white LED, demo battery — there is no real battery to measure):
+// Battery light (demo battery — there is no real battery to measure):
 //   LED long leg (+) → pin 7 → LED → 330Ω–1kΩ resistor → GND
-//   - Steady on                    = battery OK
-//   - Blinking                     = battery low (starts LOW_BATTERY_AFTER_MS after power-on / last charge)
-//   - Steady on with a short dark  = charging (the app's charge button sends "CHARGE ON" / "CHARGE OFF")
-//   Once a second the board prints "BAT:ok", "BAT:low" or "BAT:charging" for the app.
+//   - Off       = battery OK (from power-on)
+//   - Blinking  = battery low (LOW_BATTERY_AFTER_MS of use after power-on / last full charge)
+//   - Steady on = charging (the app's charge button sends "CHARGE ON" / "CHARGE OFF")
+//   - Off again = "full": charging stops by itself after CHARGE_TIME_MS
+//   Once a second the board prints "BAT:ok", "BAT:low", "BAT:charging" or "BAT:full" for the app.
 //
 // No extra libraries needed (Arduino_LED_Matrix comes with the UNO R4 core).
 
@@ -23,15 +24,16 @@ const unsigned long SAMPLE_INTERVAL_MS = 20;   // 50 readings per second
 const unsigned long FRAME_INTERVAL_MS = 50;    // 20 animation frames per second
 
 // Battery light
-const int LED_PIN = 7;                                   // white LED (+ 220Ω resistor to GND)
-const unsigned long LOW_BATTERY_AFTER_MS = 2UL * 60 * 1000; // 2 minutes after power-on
+const int LED_PIN = 7;                                   // LED (+ resistor to GND)
+const unsigned long LOW_BATTERY_AFTER_MS = 60UL * 1000;  // 1 minute of use → low
 const unsigned long BLINK_INTERVAL_MS = 500;             // blink speed when low
-const unsigned long CHARGE_CYCLE_MS = 1500;              // charging: one short dark blink every 1.5 s
-const unsigned long CHARGE_DARK_MS = 150;                // ...lasting this long
+const unsigned long CHARGE_TIME_MS = 20UL * 1000;        // "fully charged" after 20 s
 const unsigned long BATTERY_REPORT_MS = 1000;            // tell the app once a second
 unsigned long lastBatteryReportAt = 0;
 unsigned long batteryFullAt = 0;   // when the battery was last full (power-on or end of charging)
+unsigned long chargeStartedAt = 0;
 bool charging = false;
+bool charged = false;              // has been charged at least once → report "full" instead of "ok"
 String command = "";
 
 // Blow detection (in ADC counts; resting noise is about ±1)
@@ -102,7 +104,7 @@ void drawRipple() {
 }
 
 void reportBattery(bool low) {
-  Serial.println(charging ? "BAT:charging" : low ? "BAT:low" : "BAT:ok");
+  Serial.println(charging ? "BAT:charging" : low ? "BAT:low" : charged ? "BAT:full" : "BAT:ok");
 }
 
 // Commands from the app (one per line): "CHARGE ON" / "CHARGE OFF"
@@ -117,9 +119,11 @@ void readCommands(unsigned long now) {
     command.trim();
     if (command == "CHARGE ON") {
       charging = true;
+      chargeStartedAt = now;
     } else if (command == "CHARGE OFF") {
-      charging = false;
-      batteryFullAt = now; // charged: the 2-minute countdown starts again
+      charging = false;   // unplugged early: still counts as a fresh battery for the demo
+      charged = true;
+      batteryFullAt = now; // the 1-minute countdown starts again
     }
     command = "";
     lastBatteryReportAt = now;
@@ -128,11 +132,20 @@ void readCommands(unsigned long now) {
 }
 
 void updateBatteryLight(unsigned long now) {
+  // Pretend the battery is full after charging for CHARGE_TIME_MS
+  if (charging && now - chargeStartedAt >= CHARGE_TIME_MS) {
+    charging = false;
+    charged = true;
+    batteryFullAt = now;
+    lastBatteryReportAt = now;
+    reportBattery(false);
+  }
+
   bool low = !charging && now - batteryFullAt >= LOW_BATTERY_AFTER_MS;
   bool on;
-  if (charging) on = (now % CHARGE_CYCLE_MS) >= CHARGE_DARK_MS; // on, short dark, on…
+  if (charging) on = true;                                      // steady while charging
   else if (low) on = (now / BLINK_INTERVAL_MS) % 2 == 0;       // blinking
-  else on = true;                                              // steady
+  else on = false;                                             // off
   digitalWrite(LED_PIN, on ? HIGH : LOW);
 
   if (now - lastBatteryReportAt >= BATTERY_REPORT_MS) {
@@ -145,7 +158,7 @@ void setup() {
   Serial.begin(115200);
   matrix.begin();
   pinMode(LED_PIN, OUTPUT);
-  digitalWrite(LED_PIN, HIGH); // light up as soon as it gets power
+  digitalWrite(LED_PIN, LOW); // off until the battery runs low
 
   // Stay still for the first 2 seconds — don't blow
   long total = 0;

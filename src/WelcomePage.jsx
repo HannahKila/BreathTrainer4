@@ -53,7 +53,7 @@ export default function WelcomePage({ onStart, connected, battery }) {
                 <path d="M10 2.5h4" />
                 {battery === 'low' && <rect className="fill" x="9" y="16.5" width="6" height="2.5" rx=".6" />}
                 {battery === 'charging' && <path className="fill" d="M12.8 7.5 10 13h2.4l-1.2 4.5L14 12h-2.4z" />}
-                {(battery === 'ok' || battery === 'unknown') && <rect className="fill" x="9" y="6.5" width="6" height="12.5" rx=".6" />}
+                {(battery === 'ok' || battery === 'full' || battery === 'unknown') && <rect className="fill" x="9" y="6.5" width="6" height="12.5" rx=".6" />}
               </svg>
               <span>{batteryLabel(battery, connected)}</span>
             </span>

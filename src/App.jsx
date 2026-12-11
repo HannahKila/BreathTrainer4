@@ -3,6 +3,7 @@ import './App.css'
 import DevicePage from './DevicePage.jsx'
 import GamePage from './GamePage.jsx'
 import { BATTERY_STATES, sendChargeCommand } from './battery.js'
+import { CLIENT_ID } from './remoteKey.js'
 import HomePage from './HomePage.jsx'
 import RankPage from './RankPage.jsx'
 import WelcomePage from './WelcomePage.jsx'
@@ -104,6 +105,8 @@ function App() {
   activeTabRef.current = activeTab
   // 小游戏用的实时气息大小(0~1),每个读数更新一次,不触发重新渲染
   const gameBreathRef = useRef(0)
+  // 其它设备转发来的按键 { down, at }
+  const remoteKeyRef = useRef({ down: false, at: 0 })
   // 每次打开 App 先显示欢迎页,点 Start 进入 Train 页
   const [showWelcome, setShowWelcome] = useState(true)
   const [profile, setProfile] = useState(loadProfile)
@@ -266,6 +269,11 @@ function App() {
       setIsConnected(connected)
       if (!connected) setBattery('unknown')
       setStatus(connected ? 'Connected · Receiving data' : 'Waiting for Arduino on USB...')
+    })
+    source.addEventListener('remote', event => {
+      const { down, from } = JSON.parse(event.data)
+      if (from === CLIENT_ID) return
+      remoteKeyRef.current = { down, at: performance.now() }
     })
     source.onmessage = event => {
       for (const line of event.data.split('\n')) handleReading(line)
@@ -864,7 +872,7 @@ function App() {
   async function toggleCharging() {
     const on = battery !== 'charging'
     const previous = battery
-    setBattery(on ? 'charging' : 'ok')
+    setBattery(on ? 'charging' : 'full')
     try {
       if (!(await sendChargeCommand(on))) setBattery(previous)
     } catch {
@@ -924,6 +932,7 @@ function App() {
       {activeTab === 'Train' && (
         <GamePage
           breathRef={gameBreathRef}
+          remoteKeyRef={remoteKeyRef}
           connected={isConnected}
           onFinish={distance => setGameRuns(addGameRun({ id: Date.now(), date: Date.now(), distance }))}
           onShowRank={() => setActiveTab('Rank')}

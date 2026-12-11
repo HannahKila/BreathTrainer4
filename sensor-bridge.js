@@ -178,6 +178,28 @@ export default function sensorBridge() {
       })
       return
     }
+    // 一台设备的按键转发给所有打开的页面
+    if (req.url?.startsWith('/sensor/remote') && req.method === 'POST') {
+      let body = ''
+      req.on('data', chunk => {
+        if (body.length < 200) body += chunk
+      })
+      req.on('end', () => {
+        let ok = false
+        try {
+          const { down, from } = JSON.parse(body)
+          if (typeof down === 'boolean' && /^[a-z0-9]{1,16}$/.test(from)) {
+            broadcast(`event: remote\ndata: ${JSON.stringify({ down, from })}\n\n`)
+            ok = true
+          }
+        } catch {
+          // ignore bad input
+        }
+        res.writeHead(ok ? 200 : 400, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ ok }))
+      })
+      return
+    }
     if (!req.url?.startsWith('/sensor/stream')) return next()
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',

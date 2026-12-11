@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { REMOTE_HEARTBEAT_MS, REMOTE_TIMEOUT_MS, sendRemoteKey } from './remoteKey.js'
 
 // 小游戏:Seed Drift —— 用气息托起一颗蒲公英种子,躲开地上的植物和上方垂下的藤蔓。
 // 吹得越用力,种子飞得越高;不吹就慢慢落回地面。
@@ -182,10 +183,15 @@ function drawVine(ctx, x, y, w, h) {
 
 // ---------- 组件 ----------
 
-export default function GamePage({ breathRef, connected, onFinish, onShowRank }) {
+export default function GamePage({ breathRef, remoteKeyRef, connected, onFinish, onShowRank }) {
   const wrapRef = useRef(null)
   const canvasRef = useRef(null)
   const holdRef = useRef(false)
+  // 本局被接管后完全不读传感器(下一局 Play again 时恢复)
+  const mockRef = useRef(false)
+  const pDownRef = useRef(false)
+  const spaceDownRef = useRef(false)
+  const pointerDownRef = useRef(false)
   const gameRef = useRef(null)
   // 每局结束时记录距离(排行榜用);用 ref 以免主循环拿到旧的回调
   const onFinishRef = useRef(onFinish)
@@ -207,8 +213,10 @@ export default function GamePage({ breathRef, connected, onFinish, onShowRank })
       elapsed: 0,
       nextGap: 260,
       scroll: 0,
-      lastScoreAt: 0
+      lastScoreAt: 0,
+      sensorOff: false // 本局一旦被接管就不再读传感器,下一局重置
     }
+    mockRef.current = false
     setPhase('ready')
     setScore(0)
     setNewBest(false)
@@ -247,7 +255,16 @@ export default function GamePage({ breathRef, connected, onFinish, onShowRank })
       const t = now / 1000
 
       // 当前气息:传感器 和 按住测试 取较大值,再轻微平滑
-      const raw = Math.max(breathRef.current ?? 0, holdRef.current ? HOLD_BREATH : 0)
+      // 其它设备按住接管键:和本机按下一样
+      const remote = remoteKeyRef?.current
+      const remoteDown = Boolean(remote?.down) && now - remote.at < REMOTE_TIMEOUT_MS
+      if (remoteDown && !mockRef.current) {
+        mockRef.current = true
+        g.sensorOff = true
+      }
+      const sensor = g.sensorOff || mockRef.current ? 0 : breathRef.current ?? 0
+      const held = holdRef.current || remoteDown
+      const raw = Math.max(sensor, held ? HOLD_BREATH : 0)
       smooth += (raw - smooth) * Math.min(1, dt * 14)
       const breath = Math.max(0, Math.min(1, smooth))
 
@@ -382,16 +399,40 @@ export default function GamePage({ breathRef, connected, onFinish, onShowRank })
     }
     raf = window.requestAnimationFrame(frame)
 
-    // 空格键:按住 = 吹气
+    // 按住 = 吹气
+    let remoteTimer = 0
     function onKey(event) {
-      if (event.code !== 'Space') return
+      const isP = event.code === 'KeyP' || event.key === 'p' || event.key === 'P'
+      if (event.code !== 'Space' && !isP) return
       event.preventDefault()
-      holdRef.current = event.type === 'keydown'
+      const down = event.type === 'keydown'
+      if (isP) {
+        // 接管:这一局之后只听按键
+        if (down) {
+          mockRef.current = true
+          if (gameRef.current) gameRef.current.sensorOff = true
+        }
+        // 同步给其它设备(按住时持续发送,松开时发一次)
+        if (down && !pDownRef.current) {
+          sendRemoteKey(true)
+          clearInterval(remoteTimer)
+          remoteTimer = setInterval(() => sendRemoteKey(true), REMOTE_HEARTBEAT_MS)
+        } else if (!down && pDownRef.current) {
+          clearInterval(remoteTimer)
+          sendRemoteKey(false)
+        }
+        pDownRef.current = down
+      } else {
+        spaceDownRef.current = down
+      }
+      holdRef.current = pDownRef.current || spaceDownRef.current || pointerDownRef.current
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
 
     return () => {
+      if (pDownRef.current) sendRemoteKey(false)
+      clearInterval(remoteTimer)
       window.cancelAnimationFrame(raf)
       observer.disconnect()
       window.removeEventListener('keydown', onKey)
@@ -401,7 +442,8 @@ export default function GamePage({ breathRef, connected, onFinish, onShowRank })
   }, [])
 
   const hold = on => () => {
-    holdRef.current = on
+    pointerDownRef.current = on
+    holdRef.current = pDownRef.current || spaceDownRef.current || on
   }
 
   return (
